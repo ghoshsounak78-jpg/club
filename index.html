@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>New Young Star</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" onerror="window.xlsxLoadFailed = true;"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1004,6 +1004,37 @@ function showToast(msg, icon='✅') {
   setTimeout(() => t.classList.remove('show'), 3000);
 }
 
+// ─── Error reporting ───
+function errorDetail(err) {
+  if (!err) return 'Unknown error';
+  if (err instanceof Error) return err.message || err.name;
+  if (typeof err === 'string') return err;
+  return String(err);
+}
+
+function reportError(context, err, userMessage) {
+  console.error(`[New Young Star] ${context}:`, err);
+  showToast(`${userMessage} (${errorDetail(err)})`, '❌');
+}
+
+window.addEventListener('error', e => {
+  if (e.target && e.target !== window) return; // resource load failures are handled locally
+  console.error('[New Young Star] Uncaught error:', e.error || e.message);
+  showToast(`Something went wrong: ${errorDetail(e.error || e.message)}`, '❌');
+});
+
+window.addEventListener('unhandledrejection', e => {
+  console.error('[New Young Star] Unhandled promise rejection:', e.reason);
+  showToast(`Something went wrong: ${errorDetail(e.reason)}`, '❌');
+});
+
+function requireXLSX() {
+  if (window.xlsxLoadFailed || typeof XLSX === 'undefined') {
+    throw new Error('spreadsheet library failed to load — check your connection and reload');
+  }
+  return XLSX;
+}
+
 // ─── Photo Upload ───
 let photos = [];
 
@@ -1021,22 +1052,47 @@ uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag
 uploadArea.addEventListener('drop', e => {
   e.preventDefault();
   uploadArea.classList.remove('drag-over');
-  handleFiles([...e.dataTransfer.files].filter(f => f.type.startsWith('image/')));
+  const dropped = [...e.dataTransfer.files];
+  const images = dropped.filter(f => f.type.startsWith('image/'));
+  const rejected = dropped.length - images.length;
+  if (rejected) {
+    showToast(`${rejected} file${rejected>1?'s were':' was'} skipped — only images are supported`, '⚠️');
+  }
+  handleFiles(images);
 });
 photoInput.addEventListener('change', e => handleFiles([...e.target.files]));
 
 function handleFiles(files) {
   if (!files.length) return;
+  let loaded = 0;
+  let failed = 0;
+  const finish = () => {
+    if (loaded + failed < files.length) return;
+    if (loaded) showToast(`${loaded} photo${loaded>1?'s':''} uploaded`, '📸');
+    if (failed) showToast(`${failed} photo${failed>1?'s':''} could not be read`, '❌');
+  };
   files.forEach(file => {
     const reader = new FileReader();
     reader.onload = e => {
       photos.push({ name: file.name, src: e.target.result });
       renderGallery();
       updateStats();
+      loaded++;
+      finish();
     };
-    reader.readAsDataURL(file);
+    reader.onerror = () => {
+      failed++;
+      console.error(`[New Young Star] Failed to read photo "${file.name}":`, reader.error);
+      finish();
+    };
+    try {
+      reader.readAsDataURL(file);
+    } catch (err) {
+      failed++;
+      reportError(`Reading photo "${file.name}"`, err, `Could not read "${file.name}"`);
+      finish();
+    }
   });
-  showToast(`${files.length} photo${files.length>1?'s':''} uploaded`, '📸');
   photoInput.value = '';
 }
 
@@ -1069,24 +1125,39 @@ document.getElementById('excel-input').addEventListener('change', function(e) {
   const reader = new FileReader();
   reader.onload = function(ev) {
     try {
-      const wb = XLSX.read(ev.target.result, { type: 'binary' });
-      sheetName = wb.SheetNames[0];
-      const ws = wb.Sheets[sheetName];
-      const json = XLSX.utils.sheet_to_json(ws, { header: 1 });
-      if (!json.length) { showToast('Sheet is empty', '⚠️'); return; }
-      const maxLen = Math.max(...json.map(r => r.length));
+      const xlsx = requireXLSX();
+      const wb = xlsx.read(ev.target.result, { type: 'binary' });
+      if (!wb.SheetNames || !wb.SheetNames.length) {
+        throw new Error('the workbook contains no sheets');
+      }
+      const name = wb.SheetNames[0];
+      const ws = wb.Sheets[name];
+      if (!ws) throw new Error(`sheet "${name}" could not be read`);
+      const json = xlsx.utils.sheet_to_json(ws, { header: 1 });
+      if (!json.length || !json[0]) { showToast('Sheet is empty', '⚠️'); return; }
+      sheetName = name;
+      const maxLen = Math.max(...json.map(r => (r || []).length));
       excelHeaders = json[0].map((h,i) => h !== undefined && h !== '' ? String(h) : `Column ${i+1}`);
       while (excelHeaders.length < maxLen) excelHeaders.push(`Column ${excelHeaders.length+1}`);
       excelData = json.slice(1).map(row => {
-        const r = [...row];
+        const r = [...(row || [])];
         while (r.length < excelHeaders.length) r.push('');
         return r;
       });
       renderSheet();
       showToast(`Loaded "${sheetName}" — ${excelData.length} rows`, '📊');
-    } catch(err) { showToast('Could not read file', '❌'); }
+    } catch(err) {
+      reportError(`Importing "${file.name}"`, err, 'Could not read file');
+    }
   };
-  reader.readAsBinaryString(file);
+  reader.onerror = function() {
+    reportError(`Reading "${file.name}"`, reader.error, 'Could not read file');
+  };
+  try {
+    reader.readAsBinaryString(file);
+  } catch (err) {
+    reportError(`Reading "${file.name}"`, err, 'Could not read file');
+  }
   e.target.value = '';
 });
 
@@ -1185,11 +1256,16 @@ function submitNewRow() {
 }
 function exportExcel() {
   if (!excelHeaders.length) { showToast('Nothing to export', '⚠️'); return; }
-  const ws = XLSX.utils.aoa_to_sheet([excelHeaders, ...excelData]);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  XLSX.writeFile(wb, 'new-young-star-data.xlsx');
-  showToast('Exported successfully', '⬇️');
+  try {
+    const xlsx = requireXLSX();
+    const ws = xlsx.utils.aoa_to_sheet([excelHeaders, ...excelData]);
+    const wb = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(wb, ws, sheetName);
+    xlsx.writeFile(wb, 'new-young-star-data.xlsx');
+    showToast('Exported successfully', '⬇️');
+  } catch (err) {
+    reportError('Exporting spreadsheet', err, 'Export failed');
+  }
 }
 
 updateStats();
