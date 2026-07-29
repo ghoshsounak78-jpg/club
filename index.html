@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>New Young Star</title>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1026,6 +1028,7 @@ uploadArea.addEventListener('drop', e => {
 photoInput.addEventListener('change', e => handleFiles([...e.target.files]));
 
 function handleFiles(files) {
+  files = files.filter(f => f.type.startsWith('image/'));
   if (!files.length) return;
   files.forEach(file => {
     const reader = new FileReader();
@@ -1042,13 +1045,29 @@ function handleFiles(files) {
 
 function renderGallery() {
   const g = document.getElementById('photo-gallery');
-  g.innerHTML = photos.map((p,i) => `
-    <div class="photo-card">
-      <img src="${p.src}" alt="${p.name}">
-      <div class="photo-name">${p.name}</div>
-      <button class="remove-btn" onclick="removePhoto(${i})" title="Remove">✕</button>
-    </div>
-  `).join('');
+  g.replaceChildren(...photos.map((p,i) => {
+    const card = document.createElement('div');
+    card.className = 'photo-card';
+
+    const img = document.createElement('img');
+    if (/^data:image\//.test(p.src)) img.src = p.src;
+    img.alt = p.name;
+    card.appendChild(img);
+
+    const name = document.createElement('div');
+    name.className = 'photo-name';
+    name.textContent = p.name;
+    card.appendChild(name);
+
+    const btn = document.createElement('button');
+    btn.className = 'remove-btn';
+    btn.title = 'Remove';
+    btn.textContent = '✕';
+    btn.addEventListener('click', () => removePhoto(i));
+    card.appendChild(btn);
+
+    return card;
+  }));
 }
 
 function removePhoto(i) {
@@ -1069,7 +1088,7 @@ document.getElementById('excel-input').addEventListener('change', function(e) {
   const reader = new FileReader();
   reader.onload = function(ev) {
     try {
-      const wb = XLSX.read(ev.target.result, { type: 'binary' });
+      const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
       sheetName = wb.SheetNames[0];
       const ws = wb.Sheets[sheetName];
       const json = XLSX.utils.sheet_to_json(ws, { header: 1 });
@@ -1086,7 +1105,7 @@ document.getElementById('excel-input').addEventListener('change', function(e) {
       showToast(`Loaded "${sheetName}" — ${excelData.length} rows`, '📊');
     } catch(err) { showToast('Could not read file', '❌'); }
   };
-  reader.readAsBinaryString(file);
+  reader.readAsArrayBuffer(file);
   e.target.value = '';
 });
 
