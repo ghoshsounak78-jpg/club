@@ -24,6 +24,32 @@
 
   html { scroll-behavior: smooth; }
 
+  /* Shared patterns */
+  .section-icon,
+  .photo-card .remove-btn,
+  .auth-logo .star-ring,
+  .user-avatar,
+  #auth-overlay {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .excel-panel,
+  .stat-card,
+  .auth-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+  }
+
+  .add-row-form input,
+  .field-group input {
+    background: var(--surface2);
+    border: 0.5px solid var(--border);
+    color: var(--text);
+    font-family: inherit;
+  }
+
   body {
     background: var(--deep);
     color: var(--text);
@@ -193,7 +219,6 @@
     border-radius: 10px;
     background: rgba(201,168,76,0.12);
     border: 0.5px solid var(--border);
-    display: flex; align-items: center; justify-content: center;
     font-size: 20px;
   }
 
@@ -281,7 +306,6 @@
     color: var(--muted);
     font-size: 14px;
     cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
     opacity: 0; transition: opacity 0.2s;
   }
   .photo-card:hover .remove-btn { opacity: 1; }
@@ -298,8 +322,6 @@
 
   /* Excel Section */
   .excel-panel {
-    background: var(--surface);
-    border: 0.5px solid var(--border);
     border-radius: 16px;
     overflow: hidden;
   }
@@ -449,8 +471,6 @@
     margin-bottom: 28px;
   }
   .stat-card {
-    background: var(--surface);
-    border: 0.5px solid var(--border);
     border-radius: 10px;
     padding: 14px 18px;
     text-align: center;
@@ -503,13 +523,9 @@
   .add-row-form input {
     flex: 1;
     min-width: 120px;
-    background: var(--surface2);
-    border: 0.5px solid var(--border);
     border-radius: 8px;
-    color: var(--text);
     font-size: 13px;
     padding: 8px 12px;
-    font-family: inherit;
   }
   .add-row-form input::placeholder { color: var(--muted); }
   .add-row-form input:focus { outline: 1.5px solid var(--gold); border-color: var(--gold); }
@@ -538,9 +554,6 @@
   #auth-overlay {
     position: fixed; inset: 0; z-index: 999;
     background: var(--deep);
-    display: flex;
-    align-items: center;
-    justify-content: center;
     padding: 24px;
   }
   #auth-overlay::before {
@@ -560,8 +573,6 @@
 
   .auth-card {
     position: relative;
-    background: var(--surface);
-    border: 0.5px solid var(--border);
     border-radius: 20px;
     padding: 40px 36px 36px;
     width: 100%;
@@ -578,7 +589,6 @@
     border-radius: 50%;
     background: radial-gradient(circle at 40% 40%, rgba(201,168,76,0.25), rgba(201,168,76,0.06));
     border: 0.5px solid var(--border);
-    display: flex; align-items: center; justify-content: center;
     font-size: 28px;
     margin: 0 auto 14px;
   }
@@ -631,13 +641,9 @@
     text-transform: uppercase;
   }
   .field-group input {
-    background: var(--surface2);
-    border: 0.5px solid var(--border);
     border-radius: 10px;
-    color: var(--text);
     font-size: 14px;
     padding: 11px 14px;
-    font-family: inherit;
     transition: border-color 0.2s, box-shadow 0.2s;
     outline: none;
     width: 100%;
@@ -699,7 +705,6 @@
     width: 32px; height: 32px;
     border-radius: 50%;
     background: linear-gradient(135deg, var(--gold), var(--gold-dim));
-    display: flex; align-items: center; justify-content: center;
     font-size: 14px;
     font-weight: 700;
     color: #0D0D1A;
@@ -916,49 +921,76 @@
 </div>
 
 <script>
+// ─── Shared utilities ───
+const byId = id => document.getElementById(id);
+const setText = (id, text) => { byId(id).textContent = text; };
+const setDisplay = (id, value) => { byId(id).style.display = value; };
+const toggleHidden = (id, hidden) => byId(id).classList.toggle('hidden', hidden);
+const valueOf = id => byId(id).value;
+const trimmedValueOf = id => byId(id).value.trim();
+const clearFields = (...ids) => ids.forEach(id => { byId(id).value = ''; });
+
+const escapeHtml = s => String(s ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
+
+const pluralize = (count, word) => `${count} ${word}${count !== 1 ? 's' : ''}`;
+</script>
+
+<script>
 // ─── Auth ───
 const DEMO = { username: 'star', password: 'star123', name: 'Star User' };
+const AUTH_ERROR_IDS = ['login-error', 'signup-error'];
 let users = [DEMO];
 let currentUser = null;
 
 function switchTab(tab) {
   document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (i===0) === (tab==='login')));
-  document.getElementById('login-form').classList.toggle('hidden', tab !== 'login');
-  document.getElementById('signup-form').classList.toggle('hidden', tab !== 'signup');
+  toggleHidden('login-form', tab !== 'login');
+  toggleHidden('signup-form', tab !== 'signup');
   clearErrors();
 }
 
 function clearErrors() {
-  ['login-error','signup-error'].forEach(id => {
-    const el = document.getElementById(id);
+  AUTH_ERROR_IDS.forEach(id => {
+    const el = byId(id);
     el.classList.remove('show'); el.textContent = '';
   });
 }
 
 function showError(id, msg) {
-  const el = document.getElementById(id);
-  el.textContent = msg;
-  el.classList.add('show');
+  setText(id, msg);
+  byId(id).classList.add('show');
+}
+
+function findUser(username) {
+  return users.find(x => x.username.toLowerCase() === username.toLowerCase());
+}
+
+function displayName(user) {
+  return user.name || user.username;
 }
 
 function doLogin() {
-  const u = document.getElementById('login-username').value.trim();
-  const p = document.getElementById('login-password').value;
+  const u = trimmedValueOf('login-username');
+  const p = valueOf('login-password');
   if (!u || !p) { showError('login-error', 'Please fill in all fields.'); return; }
-  const user = users.find(x => x.username.toLowerCase() === u.toLowerCase() && x.password === p);
-  if (!user) { showError('login-error', 'Incorrect username or password.'); return; }
+  const user = findUser(u);
+  if (!user || user.password !== p) { showError('login-error', 'Incorrect username or password.'); return; }
   loginSuccess(user);
 }
 
 function doSignup() {
-  const name = document.getElementById('signup-name').value.trim();
-  const u = document.getElementById('signup-username').value.trim();
-  const p = document.getElementById('signup-password').value;
-  const c = document.getElementById('signup-confirm').value;
+  const name = trimmedValueOf('signup-name');
+  const u = trimmedValueOf('signup-username');
+  const p = valueOf('signup-password');
+  const c = valueOf('signup-confirm');
   if (!name || !u || !p || !c) { showError('signup-error', 'Please fill in all fields.'); return; }
   if (p.length < 4) { showError('signup-error', 'Password must be at least 4 characters.'); return; }
   if (p !== c) { showError('signup-error', 'Passwords do not match.'); return; }
-  if (users.find(x => x.username.toLowerCase() === u.toLowerCase())) {
+  if (findUser(u)) {
     showError('signup-error', 'That username is already taken.'); return;
   }
   const newUser = { username: u, password: p, name };
@@ -968,18 +1000,16 @@ function doSignup() {
 
 function loginSuccess(user) {
   currentUser = user;
-  document.getElementById('auth-overlay').style.display = 'none';
-  const initial = user.name ? user.name[0].toUpperCase() : user.username[0].toUpperCase();
-  document.getElementById('nav-avatar').textContent = initial;
-  document.getElementById('nav-username').textContent = user.name || user.username;
-  showToast(`Welcome back, ${user.name || user.username}! ⭐`, '⭐');
+  setDisplay('auth-overlay', 'none');
+  setText('nav-avatar', displayName(user)[0].toUpperCase());
+  setText('nav-username', displayName(user));
+  showToast(`Welcome back, ${displayName(user)}! ⭐`, '⭐');
 }
 
 function doLogout() {
   currentUser = null;
-  document.getElementById('auth-overlay').style.display = 'flex';
-  document.getElementById('login-username').value = '';
-  document.getElementById('login-password').value = '';
+  setDisplay('auth-overlay', 'flex');
+  clearFields('login-username', 'login-password');
   clearErrors();
   switchTab('login');
 }
@@ -987,9 +1017,8 @@ function doLogout() {
 // Enter key support
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
-  const overlay = document.getElementById('auth-overlay');
-  if (overlay.style.display === 'none') return;
-  if (!document.getElementById('signup-form').classList.contains('hidden')) doSignup();
+  if (byId('auth-overlay').style.display === 'none') return;
+  if (!byId('signup-form').classList.contains('hidden')) doSignup();
   else doLogin();
 });
 </script>
@@ -997,9 +1026,9 @@ document.addEventListener('keydown', e => {
 <script>
 // ─── Toast ───
 function showToast(msg, icon='✅') {
-  const t = document.getElementById('toast');
-  document.getElementById('toast-msg').textContent = msg;
-  document.getElementById('toast-icon').textContent = icon;
+  setText('toast-msg', msg);
+  setText('toast-icon', icon);
+  const t = byId('toast');
   t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 3000);
 }
@@ -1008,13 +1037,13 @@ function showToast(msg, icon='✅') {
 let photos = [];
 
 function updateStats() {
-  document.getElementById('photo-count').textContent = photos.length;
-  document.getElementById('row-count').textContent = excelData.length;
-  document.getElementById('col-count').textContent = excelHeaders.length;
+  setText('photo-count', photos.length);
+  setText('row-count', excelData.length);
+  setText('col-count', excelHeaders.length);
 }
 
-const uploadArea = document.getElementById('upload-area');
-const photoInput = document.getElementById('photo-input');
+const uploadArea = byId('upload-area');
+const photoInput = byId('photo-input');
 
 uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
 uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
@@ -1036,16 +1065,15 @@ function handleFiles(files) {
     };
     reader.readAsDataURL(file);
   });
-  showToast(`${files.length} photo${files.length>1?'s':''} uploaded`, '📸');
+  showToast(`${pluralize(files.length, 'photo')} uploaded`, '📸');
   photoInput.value = '';
 }
 
 function renderGallery() {
-  const g = document.getElementById('photo-gallery');
-  g.innerHTML = photos.map((p,i) => `
+  byId('photo-gallery').innerHTML = photos.map((p,i) => `
     <div class="photo-card">
-      <img src="${p.src}" alt="${p.name}">
-      <div class="photo-name">${p.name}</div>
+      <img src="${p.src}" alt="${escapeHtml(p.name)}">
+      <div class="photo-name">${escapeHtml(p.name)}</div>
       <button class="remove-btn" onclick="removePhoto(${i})" title="Remove">✕</button>
     </div>
   `).join('');
@@ -1059,11 +1087,19 @@ function removePhoto(i) {
 }
 
 // ─── Excel ───
+const DEFAULT_HEADERS = ['Name', 'Value', 'Notes'];
+const columnName = i => `Column ${i+1}`;
+
 let excelHeaders = [];
 let excelData = [];
 let sheetName = 'Sheet1';
 
-document.getElementById('excel-input').addEventListener('change', function(e) {
+function ensureHeaders() {
+  if (!excelHeaders.length) excelHeaders = [...DEFAULT_HEADERS];
+  return excelHeaders;
+}
+
+byId('excel-input').addEventListener('change', function(e) {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
@@ -1075,8 +1111,8 @@ document.getElementById('excel-input').addEventListener('change', function(e) {
       const json = XLSX.utils.sheet_to_json(ws, { header: 1 });
       if (!json.length) { showToast('Sheet is empty', '⚠️'); return; }
       const maxLen = Math.max(...json.map(r => r.length));
-      excelHeaders = json[0].map((h,i) => h !== undefined && h !== '' ? String(h) : `Column ${i+1}`);
-      while (excelHeaders.length < maxLen) excelHeaders.push(`Column ${excelHeaders.length+1}`);
+      excelHeaders = json[0].map((h,i) => h !== undefined && h !== '' ? String(h) : columnName(i));
+      while (excelHeaders.length < maxLen) excelHeaders.push(columnName(excelHeaders.length));
       excelData = json.slice(1).map(row => {
         const r = [...row];
         while (r.length < excelHeaders.length) r.push('');
@@ -1091,53 +1127,42 @@ document.getElementById('excel-input').addEventListener('change', function(e) {
 });
 
 function renderSheet() {
-  const empty = document.getElementById('excel-empty');
-  const tbl = document.getElementById('excel-table');
-  const form = document.getElementById('add-row-form');
-  const badge = document.getElementById('sheet-badge');
-
   if (!excelHeaders.length) {
-    empty.style.display = '';
-    tbl.style.display = 'none';
-    form.style.display = 'none';
-    badge.style.display = 'none';
-    document.getElementById('excel-status').textContent = 'No data loaded';
+    setDisplay('excel-empty', '');
+    setDisplay('excel-table', 'none');
+    setDisplay('add-row-form', 'none');
+    setDisplay('sheet-badge', 'none');
+    setText('excel-status', 'No data loaded');
     updateStats();
     return;
   }
 
-  empty.style.display = 'none';
-  tbl.style.display = '';
-  form.style.display = 'flex';
-  badge.style.display = '';
-  badge.textContent = sheetName;
+  setDisplay('excel-empty', 'none');
+  setDisplay('excel-table', '');
+  setDisplay('add-row-form', 'flex');
+  setDisplay('sheet-badge', '');
+  setText('sheet-badge', sheetName);
 
-  const head = document.getElementById('excel-head');
-  head.innerHTML = `<tr>
+  byId('excel-head').innerHTML = `<tr>
     <th class="row-num">#</th>
-    ${excelHeaders.map((h,i) => `<th contenteditable="true" onblur="updateHeader(${i},this.textContent)">${escH(h)}</th>`).join('')}
+    ${excelHeaders.map((h,i) => `<th contenteditable="true" onblur="updateHeader(${i},this.textContent)">${escapeHtml(h)}</th>`).join('')}
     <th style="width:36px;"></th>
   </tr>`;
 
-  const body = document.getElementById('excel-body');
-  body.innerHTML = excelData.map((row, ri) => `
+  byId('excel-body').innerHTML = excelData.map((row, ri) => `
     <tr>
       <td class="row-num">${ri+1}</td>
-      ${excelHeaders.map((_,ci) => `<td contenteditable="true" onblur="updateCell(${ri},${ci},this.textContent)">${escH(row[ci]??'')}</td>`).join('')}
+      ${excelHeaders.map((_,ci) => `<td contenteditable="true" onblur="updateCell(${ri},${ci},this.textContent)">${escapeHtml(row[ci]??'')}</td>`).join('')}
       <td><button onclick="deleteRow(${ri})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:14px;" title="Delete row">✕</button></td>
     </tr>
   `).join('');
 
-  document.getElementById('excel-status').textContent = `${excelData.length} row${excelData.length!==1?'s':''} · ${excelHeaders.length} column${excelHeaders.length!==1?'s':''}`;
+  setText('excel-status', `${pluralize(excelData.length, 'row')} · ${pluralize(excelHeaders.length, 'column')}`);
   updateStats();
 }
 
-function escH(s) {
-  return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
 function updateHeader(i, val) {
-  excelHeaders[i] = val.trim() || `Column ${i+1}`;
+  excelHeaders[i] = val.trim() || columnName(i);
 }
 function updateCell(ri, ci, val) {
   excelData[ri][ci] = val;
@@ -1152,34 +1177,26 @@ function clearSheet() {
   showToast('Sheet cleared', '🗑');
 }
 function addEmptyRow() {
-  if (!excelHeaders.length) {
-    excelHeaders = ['Name', 'Value', 'Notes'];
-  }
-  excelData.push(excelHeaders.map(() => ''));
+  excelData.push(ensureHeaders().map(() => ''));
   renderSheet();
   setTimeout(() => {
     const rows = document.querySelectorAll('#excel-body tr');
     if (rows.length) {
-      const lastRow = rows[rows.length-1];
-      const firstCell = lastRow.querySelector('td[contenteditable]');
+      const firstCell = rows[rows.length-1].querySelector('td[contenteditable]');
       if (firstCell) firstCell.focus();
     }
   }, 50);
 }
 function addColumn() {
-  if (!excelHeaders.length) excelHeaders = [];
-  excelHeaders.push(`Column ${excelHeaders.length+1}`);
+  excelHeaders.push(columnName(excelHeaders.length));
   excelData.forEach(row => row.push(''));
   renderSheet();
   showToast('Column added', '➕');
 }
 function submitNewRow() {
-  const inp = document.getElementById('new-row-input');
-  const val = inp.value.trim();
-  if (!excelHeaders.length) excelHeaders = ['Name','Value','Notes'];
-  const row = excelHeaders.map((_,i) => i===0 ? val : '');
-  excelData.push(row);
-  inp.value = '';
+  const val = trimmedValueOf('new-row-input');
+  excelData.push(ensureHeaders().map((_,i) => i===0 ? val : ''));
+  clearFields('new-row-input');
   renderSheet();
   showToast('Row added', '✅');
 }
